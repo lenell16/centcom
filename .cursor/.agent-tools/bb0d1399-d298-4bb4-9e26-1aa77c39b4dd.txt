@@ -1,0 +1,154 @@
+## Checking out PR (and branch) from existing PR (git worktree)
+
+https://www.ssp.sh/brain/checking-out-pr-and-branch-from-existing-pr/
+
+```
+git worktree add simon/
+```
+
+## Git Worktrees: Git Done Right - Just Some Dev - Nick
+
+https://www.nickyt.co/blog/git-worktrees-git-done-right-2p7f/
+
+```
+# cpr - create a git worktree for a pull request
+# Usage: cpr []
+# Example: cpr 1234 origin
+# If no remote is specified, it defaults to 'origin'.
+# Note: This command fetches the branch associated with the PR and creates a worktree in the current directory.
+# The worktree will be named after the branch.
+# Ensure you have the GitHub CLI installed and authenticated with `gh auth login`.
+cpr() {
+ pr="$1"
+ remote="${2:-origin}"
+ branch=$(gh pr view "$pr" --json headRefName -q .headRefName)
+ git fetch "$remote" "$branch"
+ git worktree add "../$branch" "$branch"
+ cd "../$branch" || return
+ echo "Switched to new worktree for PR #$pr: $branch"
+}
+```
+
+## Manage Git Worktrees for Open Pull Requests with GitHub CLI
+
+https://raw.githubusercontent.com/davepoon/claude-code-subagents-collection/main/commands/create-worktrees.md
+
+```
+# Ensure GitHub CLI is installed and authenticated
+gh auth status || (echo "Please run 'gh auth login' first" && exit 1)
+
+# Create the tree directory if it doesn't exist
+mkdir -p ./tree
+
+# List all open PRs and create worktrees for each branch
+gh pr list --json headRefName --jq '.[].headRefName' | while read branch; do
+  # Handle branch names with slashes (like "feature/foo")
+  branch_path="./tree/${branch}"
+  
+  # For branches with slashes, create the directory structure
+  if [[ "$branch" == */* ]]; then
+    dir_path=$(dirname "$branch_path")
+    mkdir -p "$dir_path"
+  fi
+
+  # Check if worktree already exists
+  if [ ! -d "$branch_path" ]; then
+    echo "Creating worktree for $branch"
+    git worktree add "$branch_path" "$branch"
+  else
+    echo "Worktree for $branch already exists"
+  fi
+done
+
+# Display all created worktrees
+echo "\nWorktree list:"
+git worktree list
+```
+
+## GitHub - dora1998/gh-glance: GitHub CLI extension for quickly checking (glancing at) PRs using worktrees.
+
+https://github.com/dora1998/gh-glance
+
+```
+git reset --hard origin/
+```
+
+## GitHub - zmre/gh-worktree
+
+https://github.com/zmre/gh-worktree
+
+```
+gh worktree add branch dir
+```
+
+## Directly Checks Out PRs with Worktree CLI
+
+https://raw.githubusercontent.com/nrwl/nx/main/docs/blog/2025-08-07-git-worktrees-ai-agents.md
+
+```
+wt pr 1234
+```
+
+## How I Use Git Worktrees
+
+https://matklad.github.io/2024/07/25/git-worktrees.html
+
+```
+$ cd ../scratch
+$ git switch -c matklad/quick-fix
+$ code . && git add . && git commit -m 'typo' && git push
+$ cd -
+```
+
+## Fetch and Checkout Contributor PRs using GitHub CLI
+
+https://raw.githubusercontent.com/mozilla-mobile/firefox-android/main/fenix/docs/Guide-to-merging-contributor-PRs.md
+
+```
+git fetch --all
+gh pr checkout <PR number>
+
+# Example:
+gh pr checkout 1234 # for https://github.com/mozilla-mobile/firefox-android/pull/1234
+```
+
+## Fetch and Checkout Contributor PRs with GitHub CLI
+
+https://raw.githubusercontent.com/mozilla-mobile/fenix/main/docs/Guide-to-merging-contributor-PRs.md
+
+```
+git fetch --all
+gh pr checkout <PR number>` or `gh pr checkout <PR number> -R mozilla-mobile/fenix
+
+# Example:
+gh pr checkout 12345 -R mozilla-mobile/fenix # for https://github.com/mozilla-mobile/fenix/pull/12345
+```
+
+## GitHub CLI PR Management with gh pr list and gh pr checkout
+
+https://raw.githubusercontent.com/SUSTech-Application/SUSTechapplication/main/content/docs/publish.md
+
+```
+gh pr list        # 列出仓库中的 PR
+gh pr checkout <id> # 切换到指定的 PR
+```
+
+## Boost Your Project with Git Worktrees
+
+https://www.linkedin.com/pulse/boost-your-project-git-worktrees-roman-kulibaba-x8r4f
+
+```
+{
+ "worktree_pre_commands": ["git fetch origin main:main"],
+ "worktree_post_commands": ["npm install"]
+}
+```
+
+## Git worktrees
+
+https://www.redpill-linpro.com/techblog/2024/01/31/git_worktrees.html
+
+```
+git worktree add
+```
+
