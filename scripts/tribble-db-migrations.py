@@ -1464,7 +1464,8 @@ def restore_schema(
             run_command(cmd)
         else:
             # Use pg_restore with file as argument for dump files
-            cmd = ["pg_restore"] + build_local_db_connection_args() + ["-v", backup_file]
+            # --clean drops objects before recreating; --if-exists avoids errors if they don't exist
+            cmd = ["pg_restore"] + build_local_db_connection_args() + ["--clean", "--if-exists", "-v", backup_file]
             run_command(cmd)
         
         duration = time.time() - start_time
@@ -2058,10 +2059,13 @@ def restore_schema_directory(
         
         # Restore using pg_restore with parallel jobs
         # Note: pg_restore will create the schema if it doesn't exist (it's in the dump)
+        # --clean drops objects before recreating; --if-exists avoids errors if they don't exist
         cmd = [
             "pg_restore"
         ] + build_local_db_connection_args() + [
             f"-j{jobs}",  # Parallel restore
+            "--clean",
+            "--if-exists",
             "--no-owner",
             "--no-acl",
             "--no-tablespaces",
@@ -3023,10 +3027,90 @@ def main(
 
     restore_start_time = time.time()
 
-    # Restore small schemas in parallel (conservative: only 2 at a time)
+    # IMPORTANT: Restore schemas in dependency order:
+    # 1. tribble (base schema - no dependencies, everything depends on it)
+    # 2. evals (depends on tribble)
+    # 3. client schemas c* (depend on tribble)
+    BASE_SCHEMA_ORDER = ["tribble", "evals"]  # Order matters!
+    BASE_SCHEMAS = set(BASE_SCHEMA_ORDER)
+    
+    # Separate base schemas from client schemas
+    base_schemas_by_name = {}  # schema_name -> (category, schema_info)
+    client_schemas_by_category = {"small": [], "medium": [], "large": []}
+    
+    for cat in ["small", "medium", "large"]:
+        for schema_info in categorized_schemas[cat]:
+            if schema_info["schema"] in BASE_SCHEMAS:
+                base_schemas_by_name[schema_info["schema"]] = (cat, schema_info)
+            else:
+                client_schemas_by_category[cat].append(schema_info)
+    
+    # Build ordered list of base schemas to restore (respecting dependency order)
+    base_schemas_to_restore = []
+    for schema_name in BASE_SCHEMA_ORDER:
+        if schema_name in base_schemas_by_name:
+            base_schemas_to_restore.append(base_schemas_by_name[schema_name])
+    
+    # Track which schemas were actually restored
+    restored_schemas = set()
+    
+    # Step 1: Drop base schemas in REVERSE dependency order before restoring
+    # This handles the case where evals has FK constraints pointing to tribble
+    if base_schemas_to_restore:
+        typer.secho(
+            "Dropping existing base schemas (in reverse dependency order)...",
+            fg=typer.colors.BLUE,
+        )
+        # Drop in reverse order: evals first (depends on tribble), then tribble
+        for schema_name in reversed(BASE_SCHEMA_ORDER):
+            if schema_name in base_schemas_by_name:
+                typer.echo(f"  Dropping schema '{schema_name}' if exists...")
+                drop_sql = f'DROP SCHEMA IF EXISTS "{schema_name}" CASCADE;'
+                try:
+                    cmd = ["psql"] + build_local_db_connection_args() + ["-c", drop_sql]
+                    run_command(cmd)
+                    typer.secho(f"  ✓ Dropped schema '{schema_name}'", fg=typer.colors.GREEN)
+                except Exception as e:
+                    typer.secho(f"  ⚠ Could not drop schema '{schema_name}': {e}", fg=typer.colors.YELLOW)
+    
+    # Step 2: Restore base schemas (sequentially to ensure order)
+    if base_schemas_to_restore:
+        typer.secho(
+            f"Restoring {len(base_schemas_to_restore)} base schemas (tribble, evals)...",
+            fg=typer.colors.BLUE,
+        )
+        for cat, schema_info in base_schemas_to_restore:
+            schema = schema_info["schema"]
+            if schema not in backup_results:
+                typer.secho(
+                    f"  ⚠ Skipping {schema} - no backup found", fg=typer.colors.YELLOW
+                )
+                continue
+            
+            backup_path, format_type = backup_results[schema]
+            typer.secho(f"Restoring base schema {schema}...", fg=typer.colors.BLUE)
+            try:
+                restore_schema_wrapper(
+                    schema_info,
+                    backup_path,
+                    format_type,
+                    logger,
+                    completed_operations,
+                )
+                restored_schemas.add(schema)
+                typer.secho(f"  ✓ {schema} restored (base schema)", fg=typer.colors.GREEN)
+            except Exception as e:
+                typer.secho(f"  ✗ {schema} restore failed: {e}", fg=typer.colors.RED)
+                typer.secho(
+                    f"\nTo resume this migration, run with --resume-from {os.path.basename(run_dir)}",
+                    fg=typer.colors.YELLOW,
+                )
+                raise typer.Exit(code=1)
+    
+    # Step 3: Restore small client schemas in parallel (conservative: only 2 at a time)
     small_schemas_to_restore = [
         s
-        for s in categorized_schemas["small"]
+        for s in client_schemas_by_category["small"]
         if s["schema"] in backup_results
         and s["size_mb"] < PARALLEL_RESTORE_THRESHOLD_MB
     ]
@@ -3075,14 +3159,14 @@ def main(
                     )
                     raise typer.Exit(code=1)
 
-    # Restore remaining schemas sequentially (medium, large, and small above threshold, plus single small schemas)
+    # Step 4: Restore remaining client schemas sequentially (medium, large, and small above threshold, plus single small schemas)
 
     remaining_schemas = []
     for cat in ["small", "medium", "large"]:
-        for schema_info in categorized_schemas[cat]:
+        for schema_info in client_schemas_by_category[cat]:
             schema = schema_info["schema"]
-            # Skip if already restored in parallel phase
-            if schema in backup_results and schema not in restored_in_parallel:
+            # Skip if already restored in parallel phase or base schema phase
+            if schema in backup_results and schema not in restored_in_parallel and schema not in restored_schemas:
                 remaining_schemas.append(schema_info)
 
     if remaining_schemas:
