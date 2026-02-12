@@ -9,11 +9,11 @@ Create a new DS9 worktree branch from a Jira ticket with automatic shared file l
 
 ## Related Skills
 
-- **acli-jira** (`~/.cursor/skills/acli-jira/SKILL.md`) - For general Jira operations, JQL syntax, and `acli` command reference. Consult this skill for troubleshooting Jira queries or authentication issues.
+- **acli-jira** (`/Users/alonzothomas/Developer/tribble/ds9/main/.agents/skills/acli-jira/SKILL.md`) - For general Jira operations, JQL syntax, and `acli` command reference. Consult this skill for troubleshooting Jira queries or authentication issues.
 
 ## Bundled Scripts
 
-- **scripts/link-shared-files.sh** - Copies shared development files (configs, env files, .cursor directories) from main worktree to new worktree, then runs `npm install` and `turbo build`.
+- **npm script: `worktree-setup`** - Uses the repo-level script at `/Users/alonzothomas/Developer/tribble/ds9/main/scripts/worktree-setup.sh` to copy shared development files and run setup.
 
 ## How to use
 
@@ -29,7 +29,7 @@ Create a new DS9 worktree branch from a Jira ticket with automatic shared file l
 4. Fetch the selected ticket details and generate a branch name
 5. Update the main branch to ensure it's current
 6. Create a new branch and worktree in the DS9 folder structure using git
-7. Run the link-shared-files.sh script to copy shared development files
+7. Run the shared `worktree-setup` npm script to copy shared development files
 8. Open the new worktree in Cursor
 
 ## Steps the assistant should execute
@@ -66,10 +66,11 @@ git worktree add -b BRANCH_NAME ../BRANCH_NAME main
 ```
 Creates both the branch and worktree at `/Users/alonzothomas/Developer/tribble/ds9/BRANCH_NAME`.
 
-### 7) Run Link Shared Files Script
-Run the bundled script from this skill's `scripts/` folder:
+### 7) Run Worktree Setup Script
+Run the shared npm script from repo root:
 ```bash
-bash scripts/link-shared-files.sh /Users/alonzothomas/Developer/tribble/ds9/main /Users/alonzothomas/Developer/tribble/ds9/BRANCH_NAME
+cd /Users/alonzothomas/Developer/tribble/ds9/main
+npm run worktree-setup -- /Users/alonzothomas/Developer/tribble/ds9/main /Users/alonzothomas/Developer/tribble/ds9/BRANCH_NAME
 ```
 
 ### 8) Open in Cursor
@@ -81,7 +82,7 @@ open -a "Cursor" /Users/alonzothomas/Developer/tribble/ds9/BRANCH_NAME
 
 - **Jira issues** (no tickets, auth errors, JQL failures) - See `acli-jira` skill for troubleshooting
 - **Git failures** - Check network, permissions, or if worktree already exists
-- **Link script fails** - Verify source/destination paths exist
+- **Worktree setup fails** - Verify source/destination paths exist
 - **Cursor not available** - Fall back to `code` or manual open
 
 ## Examples

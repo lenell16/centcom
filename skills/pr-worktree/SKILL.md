@@ -9,7 +9,7 @@ Create a new DS9 worktree from a GitHub pull request with automatic shared file 
 
 ## Bundled Scripts
 
-- **scripts/link-shared-files.sh** - Copies shared development files from main worktree to new worktree, then runs `npm install` and `turbo build`.
+- **npm script: `worktree-setup`** - Uses the repo-level script at `/Users/alonzothomas/Developer/tribble/ds9/main/scripts/worktree-setup.sh` to copy shared development files and run setup.
 
 ## How to use
 
@@ -47,9 +47,10 @@ git worktree add ../BRANCH_DIR BRANCH_NAME
 ```
 If branch contains `/`, replace with `-` for directory name (e.g., `feature/auth` → `feature-auth` directory).
 
-### 6) Run Link Shared Files Script
+### 6) Run Worktree Setup Script
 ```bash
-bash scripts/link-shared-files.sh /Users/alonzothomas/Developer/tribble/ds9/main /Users/alonzothomas/Developer/tribble/ds9/BRANCH_DIR
+cd /Users/alonzothomas/Developer/tribble/ds9/main
+npm run worktree-setup -- /Users/alonzothomas/Developer/tribble/ds9/main /Users/alonzothomas/Developer/tribble/ds9/BRANCH_DIR
 ```
 
 ### 7) Open in Cursor
