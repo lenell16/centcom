@@ -1,107 +1,42 @@
-# xmcp Application
+# centcom-ts
 
-This project was created with [create-xmcp-app](https://github.com/basementstudio/xmcp).
+A personal command center — a centralized home for AI agent skills, developer utility scripts, and workflow tooling.
 
-## Getting Started
+This repo started as a TypeScript MCP server and was refactored into a skill-based structure. Rather than exposing tools over a protocol, it serves as a living library of reusable skills for AI coding agents (Cursor, Claude, etc.) and standalone scripts for day-to-day dev work.
 
-First, run the development server:
+## Structure
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
+```
+centcom-ts/
+├── skills/          # Agent skills (SKILL.md files read by AI agents)
+└── scripts/         # Standalone utility scripts
 ```
 
-This will start the MCP server with the selected transport method.
+### `skills/`
 
-## Project Structure
+Markdown-driven skills that AI agents can read and follow to perform specific tasks. Each skill lives in its own directory with a `SKILL.md` file.
 
-This project uses the structured approach where tools are automatically discovered from the `src/tools` directory. Each tool is defined in its own file with the following structure:
+| Skill | Description |
+|---|---|
+| `migrate-to-viteplus` | End-to-end migration from Turborepo + TanStack Start to the Vite+ toolchain (Oxlint, Oxfmt, `vp` CLI, TypeScript 6, pnpm 10) |
 
-```typescript
-import { z } from "zod";
-import { type InferSchema } from "xmcp";
+### `scripts/`
 
-// Define the schema for tool parameters
-export const schema = {
-  a: z.number().describe("First number to add"),
-  b: z.number().describe("Second number to add"),
-};
+Standalone utility scripts for local development.
 
-// Define tool metadata
-export const metadata = {
-  name: "add",
-  description: "Add two numbers together",
-  annotations: {
-    title: "Add Two Numbers",
-    readOnlyHint: true,
-    destructiveHint: false,
-    idempotentHint: true,
-  },
-};
+| Script | Description |
+|---|---|
+| `pg-tunnel.sh` | SSH tunnel manager for PostgreSQL. Supports multiple named environments via a config file, with connection health checks and auto-reconnect. |
+| `pg-tunnel.conf.example` | Example config for `pg-tunnel.sh` — copy to `pg-tunnel.conf` and fill in your environment details. |
+| `tribble-db-migrations.py` | Migrates PostgreSQL schemas from a remote test database to a local dev database. Handles intelligent parallelization, resume-on-failure, and structured logging. |
+| `tribble-db-migrations.md` | Reference docs for `tribble-db-migrations.py`. |
 
-// Tool implementation
-export default async function add({ a, b }: InferSchema<typeof schema>) {
-  return {
-    content: [{ type: "text", text: String(a + b) }],
-  };
-}
-```
+## Adding a Skill
 
-## Adding New Tools
+1. Create a directory under `skills/` named after the skill.
+2. Add a `SKILL.md` with a YAML front matter block (`name`, `description`) and the full instructions the agent should follow.
+3. Reference it from `AGENTS.md` or your IDE's agent config so it's discoverable.
 
-To add a new tool:
+## Adding a Script
 
-1. Create a new `.ts` file in the `src/tools` directory
-2. Export a `schema` object defining the tool parameters using Zod
-3. Export a `metadata` object with tool information
-4. Export a default function that implements the tool logic
-
-## Building for Production
-
-To build your project for production:
-
-```bash
-npm run build
-# or
-yarn build
-# or
-pnpm build
-```
-
-This will compile your TypeScript code and output it to the `dist` directory.
-
-## Running the Server
-
-You can run the server for the transport built with:
-
-- HTTP: `node dist/http.js`
-- STDIO: `node dist/stdio.js`
-
-Given the selected transport method, you will have a custom start script added to the `package.json` file.
-
-For HTTP:
-
-```bash
-npm run start-http
-# or
-yarn start-http
-# or
-pnpm start-http
-```
-
-For STDIO:
-
-```bash
-npm run start-stdio
-# or
-yarn start-stdio
-# or
-pnpm start-stdio
-```
-
-## Learn More
-
-- [xmcp Documentation](https://xmcp.dev/docs)
+Drop it in `scripts/`. If it needs companion config, include a `.example` file and add the real config path to `.gitignore`.
